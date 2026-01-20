@@ -170,20 +170,21 @@ SharingTableReader <- R6::R6Class(
       res <- req %>%
         httr2::req_retry(max_tries = 3) %>%
         httr2::req_error(body = req_error_body) %>%
+        httr2::req_headers("delta-sharing-capabilities" = "responseformat=delta;readerfeatures=deletionvectors,columnmapping,timestampntz") %>% 
         httr2::req_perform() %>%
         clean_xndjson()
 
       self$last_query <- list(
-        protocol = res[[1]][[1]],
-        metaData = res[[2]][[1]],
+        protocol = res[[1]][[1]]$deltaProtocol,
+        metaData = res[[2]][[1]]$deltaMetadata,
         files = purrr::map_dfr(res[-c(1, 2)], ~{
           .x <- .x$file
           list(
             url = .x$url,
             id = .x$id,
-            partitionValues = list(.x$partitionValues),
-            size = .x$size,
-            stats = list(jsonlite::fromJSON(.x$stats))
+            partitionValues = list(.x$deltaSingleAction$add$partitionValues),
+            size = .x$deltaSingleAction$add$size,
+            stats = list(jsonlite::fromJSON(.x$deltaSingleAction$add$stats))
           )
         })
       )
@@ -312,6 +313,7 @@ SharingTableReader <- R6::R6Class(
       )
 
       res <- req %>%
+        httr2::req_headers("delta-sharing-capabilities" = "responseformat=delta;readerfeatures=deletionvectors,columnmapping,timestampntz") %>% 
         httr2::req_perform() %>%
         clean_xndjson()
 
